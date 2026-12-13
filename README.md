@@ -1,6 +1,6 @@
 # Lucky Numbers
 
-**Live app: https://jbecher728.github.io/Lucky-Numbers/** (the capital letters matter)
+**Live app: https://harborapps.github.io/Lucky-Numbers/** (the capital letters matter)
 
 A one-page web app that generates lines for every New York Lottery draw game, weighted toward the numbers that came up most in recent winning results:
 
