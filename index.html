@@ -31,6 +31,8 @@ button.pri{background:var(--g);color:var(--gi);border-color:var(--g);font-weight
 .ball.sp{background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75) 0 14%,var(--g) 52%,color-mix(in srgb,var(--g) 70%,#000) 100%);color:var(--gi)}
 .ball.s{width:30px;font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.18)}
 .ball.hit{outline:3px solid #19a35b;outline-offset:2px}
+.ball.wk{box-shadow:0 0 0 3px #ff8a00,0 2px 3px rgba(0,0,0,.18)}.ball.s.wk{box-shadow:0 0 0 2px #ff8a00}
+.wkkey{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:0 0 6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head>
 <body data-g="pb">
@@ -203,6 +205,7 @@ header.band{padding-bottom:0}
     <div id="dotsPanel" hidden></div>
     <div id="linesBox">
     <p class="sm mute" id="lean" style="margin:0 0 4px"></p>
+    <p class="wkkey" id="wkKey" hidden></p>
     <ol class="slip" id="slip"></ol>
     <div class="btns"><button class="pri" id="shuffle">New set</button><button id="copy">Copy lines</button><button id="reset">Original set</button></div>
     <p class="sm mute" id="copied" aria-live="polite"></p>
@@ -464,6 +467,10 @@ function renderDots(){const rows=cur.rows,last=rows.slice(0,12),R=rows.slice(0,1
  $("dotsPanel").innerHTML=`<p><b>Money Dots tickets are quick pick only.</b> The lottery terminal picks your 8 numbers, so there's nothing to choose and no way to favor numbers. Each ticket covers 8 of the 80 numbers, so about 1 in 10 tickets match the Money Dot.</p>
  <div class="sm mute">Latest Money Dots</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px">${last.map(r=>`<span style="display:grid;justify-items:center;gap:2px">${dotH(r.m[0],r.s)}<span class="sm mute">${clock(r.t||"0:00")}</span></span>`).join("")||"<span class='mute'>No results loaded yet.</span>"}</div>
  <div class="sm mute">Prize colors in the last ${R.length} draws</div><table><tbody>${[5,10,20,50].map(p=>`<tr><td><span class="md" style="background:${DOTC[p]};width:18px;margin-right:8px;vertical-align:middle"></span>${DOTN[p]}: $${p}</td><td class="r">${Math.round((cnt[p]||0)/tot*100)}%</td></tr>`).join("")}</tbody></table>`}
+function recentDrawn(g){const c=G[g],rows=cur.rows;if(!rows.length)return null;let R,lbl;
+ if(c.grp==="daily"){R=rows.slice(0,1);lbl="in the latest draw ("+rowWhen(rows[0])+")"}else{const n=nyNow(),today=Date.UTC(n.y,n.m-1,n.d)/864e5;R=rows.filter(r=>today-day(r.d)<7);lbl="in the last 7 days"}
+ if(!R.length)return null;
+ return{n:R.length,lbl,main:isD(g)?[...Array(c.k)].map((_,p)=>new Set(R.map(r=>r.m[p]))):new Set(R.flatMap(r=>r.m)),sp:new Set(R.map(r=>r.s))}}
 function renderSlip(){const g=S.g,c=G[g],dots=c.type==="dots";
  $("dotsPanel").hidden=!dots;$("linesBox").hidden=dots;$("cntBox").hidden=dots;$("spotsBox").hidden=!c.spots;$("ctlCard").hidden=dots;$("how").hidden=dots;
  $("nxLbl").textContent=cur.sd.every?`${c.name} · drawn all day except 3:30–4:00 AM`:`${c.name} · next drawing ${cur.sd.rel}`;$("nxWhen").textContent=cur.sd.every?cur.sd.label:pretty(cur.sd.nextDate,{weekday:"long",month:"long"})+cur.sd.part;
@@ -473,8 +480,10 @@ function renderSlip(){const g=S.g,c=G[g],dots=c.type==="dots";
  $("cnt").innerHTML=COUNTS.map(v=>`<button data-n="${v}" aria-pressed="${v===N}">${v}</button>`).join("");
  if(c.spots)$("spots").innerHTML=[1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-s="${v}" aria-pressed="${v===S.spots}">${v}</button>`).join("");
  $("slip").classList.toggle("many",cur.lines.length>10&&!isD(g));
+ const wk=recentDrawn(g),inWk=(v,p)=>wk&&(isD(g)?wk.main[p].has(v):wk.main.has(v));let wkN=0,tot=0;
  $("slip").innerHTML=cur.lines.map((l,i)=>{const hit=v=>hits&&(isD(g)?false:hits.m.includes(v));
-  return`<li>${l.map((v,p)=>ballH(v,"",isD(g)?hits&&hits.m[p]===v:hit(v),g)).join("")}${c.sp?`<span class="plus">+</span>${ballH(cur.sps[i]," sp",hits&&hits.s===cur.sps[i])}`:""}<span class="tag">${lineTag(l,i)}</span></li>`}).join("");
+  return`<li>${l.map((v,p)=>{tot++;const w=inWk(v,p);if(w)wkN++;return ballH(v,w?" wk":"",isD(g)?hits&&hits.m[p]===v:hit(v),g)}).join("")}${c.sp?`<span class="plus">+</span>${ballH(cur.sps[i]," sp"+(wk&&wk.sp.has(cur.sps[i])?" wk":""),hits&&hits.s===cur.sps[i])}`:""}<span class="tag">${lineTag(l,i)}</span></li>`}).join("");
+ $("wkKey").hidden=!wk||!cur.lines.length;if(wk)$("wkKey").innerHTML=`<span class="ball s wk" style="width:22px;font-size:11px">${isD(g)?"7":"07"}</span><span>Orange ring: drawn ${wk.lbl}${G[g].grp==="daily"?"":` (${wk.n} draw${wk.n===1?"":"s"})`}. ${wkN} of the ${tot} ${isD(g)?"digits":"numbers"} in your ${isD(g)?"plays":"lines"} were.</span>`;
  const nd=new Set(cur.lines.flat()).size,word=isD(g)?"play":"line";
  $("lean").textContent=`${cur.lines.length} ${word}${cur.lines.length===1?"":"s"}`+(isD(g)?"":` · ${nd} different numbers`)+(nudge?` · set ${nudge+1}`:"")+(cur.lines.length<N?` · only ${cur.lines.length} fit these filters`:"")}
 const chips=(arr,cls)=>arr.map(v=>`<span class="chip ${cls}">${v}</span>`).join("");
